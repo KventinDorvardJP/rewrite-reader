@@ -1,5 +1,5 @@
-// Runs in the bundled Yomitan popup frame. Only readiness leaves the frame.
-function observePopupContent() {
+// Runs in the bundled Yomitan popup frame.
+function observePopupContent(trackWords = false) {
   const entries = document.getElementById('dictionary-entries');
   if (!entries) return;
   const notices = ['no-results', 'no-dictionaries', 'error-extension-unloaded']
@@ -7,12 +7,24 @@ function observePopupContent() {
     .filter(Boolean);
   let previous;
   let paint;
+  let lastEntry;
 
   function hasContent() {
     return entries.childElementCount > 0 || notices.some((notice) => !notice.hidden);
   }
 
   function publish(ready) {
+    if (trackWords) {
+      const entry = entries.firstElementChild;
+      if (ready && entry && entry !== lastEntry && entry.dataset.type === 'term') {
+        const term = entry.querySelector('.headword-term')?.cloneNode(true);
+        if (term) {
+          for (const annotation of term.querySelectorAll('rt, rp')) annotation.remove();
+          window.parent.postMessage({ type: 'rewrite-yomitan-word', word: term.textContent.trim() }, '*');
+        }
+      }
+      lastEntry = entry;
+    }
     if (ready === previous) return;
     previous = ready;
     window.parent.postMessage({ type: 'rewrite-yomitan-content', ready }, '*');

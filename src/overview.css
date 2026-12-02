@@ -1,0 +1,29 @@
+:root { color-scheme: dark; font: 16px/1.5 "Segoe UI", sans-serif; color: #e8ebed; background: #172025; }
+body { margin: 0; }
+main { max-width: 58rem; margin: auto; padding: clamp(1rem, 5vw, 3rem); }
+h1, h2 { font-weight: 600; line-height: 1.25; }
+h1 { margin: 0; font-size: 1.85rem; }
+h2 { margin: 2rem 0 .7rem; font-size: 1.3rem; }
+p { color: #b9c7cd; }
+table { border-collapse: collapse; width: 100%; table-layout: fixed; font-variant-numeric: tabular-nums; }
+th, td { padding: .65rem .5rem; text-align: right; border-bottom: 1px solid #37454b; overflow-wrap: anywhere; }
+th:first-child, td:first-child { text-align: left; width: 33%; }
+thead { color: #8edbc8; font-size: .875rem; }
+tbody th { font-weight: 500; }
+.week { margin-top: 1.5rem; padding: .65rem .8rem; border: 1px solid #37454b; border-radius: .45rem; }
+summary { cursor: pointer; font-weight: 600; }
+#week-total { margin-inline-start: .55rem; color: #8edbc8; font-size: .875rem; font-weight: 400; }
+.note { margin: .65rem 0; font-size: .875rem; }
+.controls { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem .75rem; margin-bottom: .6rem; }
+.controls label { color: #b9c7cd; font-size: .875rem; }
+.controls input, .controls select {
+  max-width: 100%;
+  padding: .3rem .45rem;
+  border: 1px solid #5a686f;
+  border-radius: .3rem;
+  background: #202d33;
+  color: inherit;
+  font: inherit;
+}
+#word-search { width: min(100%, 12rem); }
+:focus-visible { outline: 2px solid #8edbc8; outline-offset: 2px; }

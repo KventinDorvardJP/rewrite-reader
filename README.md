@@ -39,14 +39,14 @@ Import and enable a Japanese dictionary ZIP under **Dictionaries**. The English 
 ## Run and verify the harness
 
 ```powershell
-npm.cmd start -- --calibrate
+npm.cmd start -- --harness --calibrate
 ```
 
 1. Bring the **Rewrite+ overlay test harness** to the foreground. The red overlay text and box should line up with the harness dialogue.
 2. Hold Shift and move the mouse over the first half of **飽**. Look for Yomitan’s **飽きる【あきる】** entry near the word inside the harness window. Keep holding Shift while moving the pointer from the dialogue into the popup. The popup should stay open.
 3. With Shift still held, move over the popup and scroll the mouse wheel to read more of the entry. The game receives wheel input elsewhere and mouse clicks pass through the overlay. Release Shift to close the popup. Click the counter and press Space to check that the harness still receives both kinds of input.
 4. Move or resize the window, then minimize and restore it. The red overlay should follow the client area and disappear while the harness is inactive or minimized.
-5. Restart without `--calibrate` and repeat the lookup. Only the original harness text and the Yomitan popup should be visible.
+5. Restart with `npm.cmd start -- --harness` and repeat the lookup. Only the original harness text and the Yomitan popup should be visible.
 
 Close the harness to end the session. In game mode, use Ctrl+C in the launch terminal or close the game.
 
@@ -56,16 +56,26 @@ For live dialogue, keep LunaTranslator in HOOK mode on Rewrite+ and enable its *
 
 ```powershell
 npm.cmd run build:tracker
-npm.cmd start -- --live
+npm.cmd start
 ```
 
-The companion connects to `127.0.0.1:2333`. Use `--luna-port PORT` if LunaTranslator uses a different port. Advance one line after connecting so the companion receives fresh text. Add `--calibrate` to see the guide and get line counts in the terminal. Keep the profile you aligned for Rewrite+ in `calibration.json`.
+This opens the live overlay and reading overview. The companion connects to `127.0.0.1:2333`. Use `npm.cmd start -- --live --overview --luna-port PORT` if LunaTranslator uses a different port. Advance one line after connecting so the companion receives fresh text. Run `npm.cmd start -- --live --calibrate` to see the guide and get line counts in the terminal. Keep the profile you aligned for Rewrite+ in `calibration.json`.
 
 To verify live mode, advance several lines including one that wraps. Check the red guide against the game and look up a word in each row. With a popup open, advance again and check that the old popup clears. Press Escape or right-click while the game is focused to clear the overlay for menus. The feed supplies text rather than game UI or typewriter state, so wait for the line to finish drawing before looking up a word. A disconnect clears the text and the companion waits for a fresh line after reconnecting. [LunaTranslator network service](https://github.com/HIllya51/LunaTranslator/blob/main/docs/en/apiservice.md)
 
+### Reading overview
+
+You can close the overview and keep playing, or leave it open when you close Rewrite+ to see your final totals. To open just the overview during or after play, run `npm.cmd start -- --overview`. To start just the live overlay, run `npm.cmd start -- --live`. The panel shows reading time, lookup totals, distinct words, and counts by headword for the current session, last completed session, and all time.
+
+Choose a completed session under **Session history** to see its duration, lookup totals, and words. Use **Find a word** and **Sort by** with either a selected session or the full list. Expand **Last 7 days** to see daily reading time and lookup counts. Each session counts toward its local start date, including sessions that continue past midnight.
+
+Each live overlay run starts a session when Rewrite+ first has dialogue and is visible in the foreground. Reading time pauses when the game loses focus, is minimized, or the dialogue target clears. Time includes pauses spent looking at a line. The panel refreshes every five seconds and when it gains focus.
+
+A successful term lookup counts the first dictionary headword displayed. Scrolling or staying on that result counts once. Separate occurrences count separately even while Shift stays held. Statistics start with the first tracked session and are stored locally in `.local/reading.sqlite`. The harness and static test line do not contribute.
+
 ### Fixed test line and calibration
 
-Use `npm.cmd start -- --game --calibrate` with the exact test line already visible in windowed Rewrite+. The harness is the default because it supplies a reproducible test scene. Game mode attaches the same fixed line to a visible Rewrite+ window owned by `SiglusEngine.exe`. Close the companion before advancing from that line. Use `npm.cmd start -- --game` for the transparent run after alignment.
+Use `npm.cmd start -- --game --calibrate` with the exact test line already visible in windowed Rewrite+. Game mode attaches the same fixed line to a visible Rewrite+ window owned by `SiglusEngine.exe`. Close the companion before advancing from that line. Use `npm.cmd start -- --game` for the transparent run after alignment.
 
 Create `calibration.json` in the repository root to save overrides. Leave out any values you want to inherit from the defaults. Use `--calibration PATH` to try a second profile. Rename `calibration.json` to restore defaults while retaining your edits.
 

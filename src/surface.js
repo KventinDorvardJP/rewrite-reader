@@ -48,9 +48,14 @@ window.setLookupPoint = ({ point, active }) => {
 if (window.publishPopupBounds) {
   const findPopup = () => document.querySelector('iframe.yomitan-popup');
   window.addEventListener('message', ({ source, origin, data }) => {
-    if (data?.type !== 'rewrite-yomitan-content' || !origin.startsWith('chrome-extension://')) return;
+    if (!origin.startsWith('chrome-extension://')) return;
     const popup = findPopup();
     if (!popup || source !== popup.contentWindow) return;
+    if (data?.type === 'rewrite-yomitan-word') {
+      window.publishLookupWord(data.word);
+      return;
+    }
+    if (data?.type !== 'rewrite-yomitan-content') return;
     popup.toggleAttribute('data-rewrite-popup-ready', data.ready === true);
   });
 

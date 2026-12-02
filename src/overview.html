@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'">
+  <title>Rewrite+ reading overview</title>
+  <link rel="stylesheet" href="overview.css">
+  <script src="overview.js" defer></script>
+</head>
+<body>
+  <main>
+    <h1>Rewrite+ reading overview</h1>
+    <p id="status" role="status">Loading reading history…</p>
+    <table aria-label="Reading statistics">
+      <thead><tr><th>Activity</th><th>Current session</th><th>Last completed</th><th>All time</th></tr></thead>
+      <tbody>
+        <tr><th>Reading time</th><td id="current-time">—</td><td id="last-time">—</td><td id="total-time">—</td></tr>
+        <tr><th>Lookups</th><td id="current-count">—</td><td id="last-count">—</td><td id="total-count">—</td></tr>
+        <tr><th>Distinct words</th><td id="current-words">—</td><td id="last-words">—</td><td id="total-words">—</td></tr>
+      </tbody>
+    </table>
+
+    <details class="week">
+      <summary>Last 7 days <span id="week-total"></span></summary>
+      <p class="note">Each session counts toward the day it started.</p>
+      <table aria-label="Daily reading totals">
+        <thead><tr><th>Day</th><th>Reading time</th><th>Lookups</th></tr></thead>
+        <tbody id="week-days"></tbody>
+      </table>
+    </details>
+
+    <h2>Session history</h2>
+    <div class="controls">
+      <label for="history">Choose a session</label>
+      <select id="history" disabled><option value="">All sessions</option></select>
+    </div>
+    <p id="history-status" role="status" hidden></p>
+
+    <h2>Words looked up</h2>
+    <div class="controls">
+      <label for="word-search">Find a word</label>
+      <input id="word-search" type="search" autocomplete="off" spellcheck="false">
+      <label for="word-sort">Sort by</label>
+      <select id="word-sort">
+        <option id="sort-all" value="total">All-time lookups</option>
+        <option value="current">Current session lookups</option>
+        <option value="last">Last completed session lookups</option>
+        <option value="word">Word</option>
+      </select>
+    </div>
+    <p id="empty" role="status" hidden></p>
+    <table id="words" hidden>
+      <thead><tr><th>Word</th><th id="word-current">Current session</th><th id="word-last">Last completed</th><th id="word-total">All time</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </main>
+</body>
+</html>

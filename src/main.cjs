@@ -1,4 +1,4 @@
-const { app, BrowserWindow, screen, session, webFrameMain } = require('electron');
+const { app, BrowserWindow, powerMonitor, screen, session, webFrameMain } = require('electron');
 const { spawn } = require('node:child_process');
 const { existsSync, mkdirSync, readFileSync } = require('node:fs');
 const { join, resolve } = require('node:path');
@@ -10,6 +10,7 @@ const { observePopupContent } = require('./yomitan-popup.cjs');
 
 const root = resolve(__dirname, '..');
 const profileDir = join(root, '.local', 'profile');
+const statsPath = join(root, '.local', 'reading.sqlite');
 const surface = join(__dirname, 'surface.html');
 const sample = '「うまいけど、いつか飽きるなこりゃ」';
 const frameHeaderBytes = 32;
@@ -74,6 +75,47 @@ function trackOverlay({ overlay, target, profile, debug, executable, popupUrl, l
   let popupBounds;
   let repaintAfterDrain = false;
   let stopLuna;
+  let stats;
+  let statsFailed = false;
+  let suspended = false;
+
+  function withStats(action) {
+    if (!lunaPort || statsFailed) return;
+    try {
+      if (!stats) {
+        const { ReadingSession } = require('./reading-stats.cjs');
+        stats = new ReadingSession(statsPath);
+      }
+      action(stats);
+    } catch (error) {
+      statsFailed = true;
+      log(`Reading statistics unavailable: ${error.message}`);
+    }
+  }
+  if (lunaPort) {
+    const checkpoint = setInterval(() => { if (stats) withStats(s => s.checkpoint()); }, 5000);
+    const pause = () => { suspended = true; update(); };
+    const resume = () => { suspended = false; update(); };
+    powerMonitor.on('suspend', pause);
+    powerMonitor.on('resume', resume);
+    const finish = () => {
+      ready = false;
+      clearInterval(checkpoint);
+      powerMonitor.off('suspend', pause);
+      powerMonitor.off('resume', resume);
+      try {
+        stats?.close();
+      } catch (error) {
+        log(`Could not finish reading session: ${error.message}`);
+      }
+      stats = undefined;
+    };
+    overlay.once('closed', finish);
+    app.once('will-quit', finish);
+    overlay.webContents.ipc.on('lookup-word', (event, word) => {
+      if (lookupActive && event.senderFrame === overlay.webContents.mainFrame) withStats(s => s.record(word));
+    });
+  }
 
   function present(state) {
     if (!state && presentation) {
@@ -108,6 +150,8 @@ function trackOverlay({ overlay, target, profile, debug, executable, popupUrl, l
   function update() {
     if (!ready || !latest) return;
     const state = latest;
+    const reading = Boolean(!suspended && state.Foreground && state.Visible && state.Width && state.Height && dialogue);
+    if (reading || stats) withStats(s => s.setReading(reading));
     if (previousDpi !== state.Dpi) {
       const topLeft = screen.screenToDipPoint({ x: state.X, y: state.Y });
       const displayScale = Math.round(screen.getDisplayNearestPoint(topLeft).scaleFactor * 100);
@@ -177,7 +221,7 @@ function trackOverlay({ overlay, target, profile, debug, executable, popupUrl, l
     if (mainFrame) return;
     const frame = webFrameMain.fromId(processId, routingId);
     if (frame?.url.split('?')[0] !== popupUrl) return;
-    void frame.executeJavaScript(`(${observePopupContent})()`).catch((error) => {
+    void frame.executeJavaScript(`(${observePopupContent})(${Boolean(lunaPort)})`).catch((error) => {
       if (!frame.detached && !overlay.isDestroyed()) log(`Popup content: ${error.message}`);
     });
   });
@@ -250,22 +294,54 @@ function trackOverlay({ overlay, target, profile, debug, executable, popupUrl, l
   overlay.loadFile(surface).catch(fail);
 }
 
+async function openOverview(inactive) {
+  const panel = createWindow({ title: 'Rewrite+ reading overview', width: 780, height: 680,
+    webPreferences: { preload: join(__dirname, 'overview-preload.cjs') } });
+  panel.webContents.ipc.handle('reading-overview', (_event, selectedId) => {
+    const sessionId = Number.isSafeInteger(selectedId) && selectedId > 0 ? selectedId : 0;
+    return require('./reading-stats.cjs').readOverview(statsPath, { sessionId });
+  });
+  app.on('second-instance', (_event, _argv, _cwd, data) => {
+    if (data?.inactive) return;
+    if (panel.isMinimized()) panel.restore();
+    panel.show();
+    panel.focus();
+  });
+  await panel.loadFile(join(__dirname, 'overview.html'));
+  if (inactive) panel.showInactive();
+  else panel.show();
+}
+
 async function main() {
   app.setName('Rewrite+ Overlay');
   app.commandLine.appendSwitch('disable-background-networking');
   // The software path supplies CPU bitmaps for the Windows layered overlay.
   app.disableHardwareAcceleration();
-  const { values: options } = parseArgs({ args: process.argv.slice(2), options: {
+  const args = process.argv.slice(2);
+  const { values: options } = parseArgs({ args: args.length ? args : ['--overview', '--live'], options: {
     game: { type: 'boolean' }, live: { type: 'boolean' }, 'luna-port': { type: 'string' },
-    calibrate: { type: 'boolean' }, settings: { type: 'boolean' },
+    calibrate: { type: 'boolean' }, harness: { type: 'boolean' }, settings: { type: 'boolean' }, overview: { type: 'boolean' },
     calibration: { type: 'string' }, help: { type: 'boolean' },
   } });
   if (options.help) {
-    log('npm start -- [--calibrate] [--calibration PATH] [--game | --live [--luna-port PORT] | --settings]');
+    log('npm start launches the live overlay and reading overview.');
+    log('npm start -- [--calibrate] [--calibration PATH] [--harness | --game | --live [--overview] [--luna-port PORT] | --settings | --overview]');
     app.quit();
     return;
   }
   const gameMode = options.game || options.live;
+  if (options.harness && (gameMode || options.settings || options.overview)) throw new Error('Use --harness as its own launch mode.');
+  if (options.overview && (options.game || options.settings)) throw new Error('Use --overview alone or with --live.');
+  if (options.overview && !options.live) {
+    const inactive = process.env.REWRITE_OVERVIEW_INACTIVE === '1';
+    const overviewDir = join(root, '.local', 'overview-profile');
+    mkdirSync(overviewDir, { recursive: true });
+    app.setPath('userData', overviewDir);
+    if (!app.requestSingleInstanceLock({ inactive })) { app.quit(); return; }
+    await app.whenReady();
+    await openOverview(inactive);
+    return;
+  }
   if (options.settings && gameMode) throw new Error('Choose either settings or game mode.');
   const lunaPort = options.live ? Number(options['luna-port'] ?? 2333) : undefined;
   if (options['luna-port'] && !options.live) throw new Error('--luna-port requires --live.');
@@ -313,6 +389,16 @@ async function main() {
   else log(gameMode ? 'Game mode with the fixed Phase 1 test line.' : 'Test harness with the fixed Phase 1 test line.');
   trackOverlay({ overlay, target, profile, debug: options.calibrate, executable, lunaPort,
     popupUrl: new URL('popup.html', extension.url).href });
+  if (options.overview) {
+    const panel = spawn(process.execPath, [root, '--overview'], {
+      detached: true,
+      env: { ...process.env, REWRITE_OVERVIEW_INACTIVE: '1' },
+      stdio: 'ignore',
+      windowsHide: true,
+    });
+    panel.on('error', error => log(`Could not open the overview: ${error.message}`));
+    panel.unref();
+  }
 }
 
 app.on('window-all-closed', () => app.quit());
